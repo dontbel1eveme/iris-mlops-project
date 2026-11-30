@@ -1,4 +1,4 @@
-﻿apiVersion: apps/v1
+apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: iris-inference-deployment
@@ -14,7 +14,7 @@ spec:
     spec:
       containers:
         - name: fastapi-onnx-container
-          image: evanvoid223/iris_api_service:latest
+          image: evanvoid223/iris_api_service:22ba218d042ff8fb513449497262e894f1a18ea5
           ports:
             - containerPort: 8000
           resources:
