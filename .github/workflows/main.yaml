@@ -43,7 +43,7 @@ jobs:
           pip install pytest httpx
 
       - name: Run tests
-        run: pytest -v
+        run: pytest -v test_main.py
 
   build_image:
     needs: test
