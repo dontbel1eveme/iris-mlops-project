@@ -1,3 +1,7 @@
+import time
+from fastapi import Response
+from prometheus_client import generate_latest, CONTENT_TYPE_LATEST, Counter, Histogram
+
 from typing import List
 from pydantic import BaseModel, Field
 from contextlib import asynccontextmanager
@@ -35,6 +39,22 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(lifespan=lifespan)
 
+PREDICTIONS_COUNTER = Counter(
+    "predictions_total",
+    "Суммарное количество обработанных запросов на инференс",
+    labelnames=["predicted_class", "model_version"]
+)
+
+INFERENCE_LATENCY = Histogram(
+    "inference_duration_seconds",
+    "Время выполнения полного цикла инференса модели в секундах",
+    buckets=[0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, float("inf")]
+)
+
+@app.get("/metrics")
+def metrics():
+    return Response(content=generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
 @app.post("/v1/predict", response_model=IrisResponseData)
 def predict(data: IrisRequestData):
     input_array = np.array([[
@@ -45,6 +65,9 @@ def predict(data: IrisRequestData):
     ]], dtype=np.float32)
 
     input_name = onnx_session.get_inputs()[0].name
+
+    start_time = time.perf_counter()
+    
     # Получаем результаты инференса
     raw_predictions = onnx_session.run(None, {input_name: input_array})
 
@@ -61,6 +84,13 @@ def predict(data: IrisRequestData):
         ]
     else:
         probabilities = raw_probabilities.tolist()
+
+    duration = time.perf_counter() - start_time
+    PREDICTIONS_COUNTER.labels(
+        predicted_class=str(predicted_class),
+        model_version="iris_onnx_v1.0"
+    ).inc()
+    INFERENCE_LATENCY.observe(duration)
 
     return IrisResponseData(
         predicted_class=predicted_class,
