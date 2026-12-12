@@ -6,3 +6,5 @@ onnxruntime==1.30.0
 prometheus_client==0.26.0
 locust
 evidently
+streamlit
+openai
